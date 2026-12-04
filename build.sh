@@ -38,6 +38,7 @@ grep -Fqi 'SLES_511.44' "$work/SYSTEM.CNF" &&
 checkout parallel-gs https://github.com/Arntzen-Software/parallel-gs.git cc6184af7e0c03da603045ca371ffa5dae9b0655
 git -C parallel-gs submodule update --init --recursive --depth 1
 apply_overlay recomp "$root/patches/recomp.patch"
+apply_overlay recomp "$root/patches/autosave.patch"
 apply_overlay parallel-gs "$root/patches/renderer-1080p.patch"
 install -m644 gs-shox/shox_gs.hpp recomp/runtime/src/gs/
 install -m644 gs-shox/shox1080_spv.hpp parallel-gs/gs/

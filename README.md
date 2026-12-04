@@ -8,7 +8,7 @@ A source port build kit for the **European PlayStation 2 edition of Shox** on th
 | Race graphics | 1920×1080 render target and 1920×1080 screen output, native widescreen flag |
 | Image quality | Eight subpixel samples, preserving samples when the game copies its scene to draw the HUD. The final pass resolves these samples to the widescreen image. Menus and video can use lower-resolution source material. |
 | Controls | RT to accelerate, LT to brake, left stick to steer |
-| Saves | Memory card and quick states are stored locally under `save/`. F5 saves a quick state and F8 restores it. |
+| Saves | Play resumes automatically from the latest snapshot. The game saves on memory card writes, about every 30 seconds of play, and on a normal exit. F5/F8 remain available for manual snapshots. |
 
 ## Build and play
 
@@ -24,6 +24,10 @@ cd Shox-Rally-Reinvented
 ```
 
 The build downloads pinned upstream sources and the community widescreen patch, converts the disc, and builds the renderer and game locally. Allow time for compilation and for up to two headless discovery runs. Set `PS2_JOBS` to adjust build parallelism. In Steam, add `jogar.sh` as a non-Steam game, name the shortcut **Shox: Rally Reinvented**, and use the native Linux launch configuration.
+
+## Automatic saves
+
+The launcher keeps your career, cars, money, records and current position together by saving the entire running session. It alternates between two files in `save/autosave/` and keeps the original memory card in `save/shox.ps2`. On startup it loads the newest snapshot and tries the previous one if the newest cannot be read. A forced shutdown can lose changes since the last completed snapshot. Back up the entire `save/` directory while the game is closed.
 
 ## Performance on the ROG Ally
 

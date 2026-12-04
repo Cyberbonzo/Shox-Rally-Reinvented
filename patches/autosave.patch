@@ -1,0 +1,172 @@
+diff --git a/host/main.cpp b/host/main.cpp
+index c941c64..dc097cd 100644
+--- a/host/main.cpp
++++ b/host/main.cpp
+@@ -1023,6 +1023,7 @@ int main(int argc, char **argv) {
+             if (load_path.empty()) std::fprintf(stderr, "[state] there is no quick save yet: starting from the beginning\n");
+         }
+         if (!load_path.empty() && !ps2::load_state(load_path)) return 1;
++        if (!ps2::shox_start_autosave(load_path, load_path.empty())) return 1;
+         ps2::g_options.load_state_path = load_path;
+         // A window run records the pad (docs/replay.md) unless PS2_RECORD=0 or --no-record; a replay never records.
+         const bool replaying = !ps2::g_options.replay_path.empty();
+diff --git a/host/window.cpp b/host/window.cpp
+index c1b4e08..6cbe32e 100644
+--- a/host/window.cpp
++++ b/host/window.cpp
+@@ -1122,7 +1122,7 @@ void menu_command(quickmenu::Command c, int step) {
+     case Command::quit:
+         std::fprintf(stderr, "[menu] Quit the game: the memory card is written, the game ends\n");
+         ps2::flush_memory_card();  // right away, as when the window is closed
+-        ps2::halt("quit from the quick menu");
++        if (!ps2::shox_quit_after_save()) ps2::halt("quit from the quick menu");
+         close_menu("Quit the game");  // a game that waits for the menu must go on to see the halt
+         return;
+     }
+@@ -1313,7 +1313,7 @@ void poll() {
+         const EventTimer event_timer{e.type};
+         if (e.type == SDL_QUIT) {
+             ps2::flush_memory_card();  // right away: a save made a moment ago must not wait for the emulation to wind down
+-            ps2::halt("window closed");
++            if (!ps2::shox_quit_after_save()) ps2::halt("window closed");
+             close_menu("the window was closed");  // a game that waits for the menu must go on to see the halt
+         }
+         if (menu_event(e)) continue;
+diff --git a/runtime/include/ps2/system.hpp b/runtime/include/ps2/system.hpp
+index 3b57a3f..0ed12cb 100644
+--- a/runtime/include/ps2/system.hpp
++++ b/runtime/include/ps2/system.hpp
+@@ -214,6 +214,9 @@ void quick_watchdog();
+ std::string quick_folder(const char *kind);
+ // The newest quick save, "" when there is none (--load-state newest).
+ std::string quick_newest_state();
++// Per-game automatic snapshots. Explicit loads still choose their own starting point.
++bool shox_start_autosave(std::string &loaded_path, bool resume);
++bool shox_quit_after_save();
+ 
+ // --- Recording and replaying of the controller ports (docs/replay.md) ---
+ // Pads: the host (window, web, tests) tells the pad state through the set_pad_* functions above; the emulation takes it over at the
+diff --git a/runtime/src/quick_keys.inc b/runtime/src/quick_keys.inc
+index 071798b..8dd4b30 100644
+--- a/runtime/src/quick_keys.inc
++++ b/runtime/src/quick_keys.inc
+@@ -966,6 +966,53 @@ std::vector<TestKey> &test_keys() {
+     return keys;
+ }
+ 
++// Keep the last two completed snapshots. The native memory card remains authoritative
++// for in-game saves and is flushed independently by the card driver.
++fs::path auto_files[2];
++std::atomic<bool> auto_enabled{false}, auto_quit{false}, auto_card_dirty{false}, auto_writing{false};
++unsigned auto_slot = 0, auto_retries = 0;
++std::uint64_t auto_last_frame = 0;
++constexpr unsigned kAutoFrames = 1500; // 30 seconds at 50 Hz
++
++bool auto_due() {
++    return auto_enabled && (auto_quit || auto_card_dirty ||
++        g_frames < auto_last_frame || g_frames - auto_last_frame >= kAutoFrames);
++}
++
++void auto_save() {
++    if (!auto_due() || auto_writing.load(std::memory_order_acquire)) return;
++    const bool quitting = auto_quit.load();
++    const bool card_changed = auto_card_dirty.exchange(false);
++    state::Writer w;
++    std::string why;
++    const auto result = serialize(w, why);
++    if (result != Serialized::done) {
++        if (result == Serialized::busy && ++auto_retries < kTries) {
++            if (card_changed) auto_card_dirty = true;
++            return;
++        }
++        auto_retries = 0;
++        auto_last_frame = g_frames;
++        notice(4, "Automatic save failed: " + why);
++        if (quitting) halt("closed after autosave failed");
++        return;
++    }
++    auto_retries = 0;
++    auto_last_frame = g_frames;
++    auto_writing = true;
++    worker().post([file = auto_files[auto_slot], frame = g_frames, bytes = std::move(w.out)] {
++        std::string why;
++        if (write_whole(file, bytes.data(), bytes.size(), why)) {
++            auto_slot ^= 1;
++            std::fprintf(stderr, "[autosave] saved frame %llu to %s\n", static_cast<unsigned long long>(frame), os::utf8(file).c_str());
++        } else {
++            notice(4, "Automatic save failed: " + why);
++        }
++        auto_writing.store(false, std::memory_order_release);
++    });
++    if (quitting) halt("closed after autosave"); // finish() joins the writer before exit
++}
++
+ // every frame, on the emulation thread: true when a key is waiting to be served
+ bool vblank_tick() {
+     note_frame();
+@@ -986,11 +1033,12 @@ bool vblank_tick() {
+             }
+             if (g_requests.fetch_or(k.bits) == 0) g_asked_at.store(now_ms());
+         }
+-    return g_requests.load(std::memory_order_relaxed) != 0;
++    return g_requests.load(std::memory_order_relaxed) != 0 || (auto_due() && !auto_writing.load(std::memory_order_relaxed));
+ }
+ 
+ // on the emulation thread, at the safe point
+ void service() {
++    auto_save();
+     const unsigned want = g_requests.exchange(0);
+     if (!want) return;
+     const auto start = Clock::now();
+@@ -1009,6 +1057,51 @@ void finish() {
+ 
+ }  // namespace quick
+ 
++bool shox_start_autosave(std::string &loaded_path, bool resume) {
++    using namespace quick;
++    if (os::env("SHOX_AUTOSAVE") != "1" || !g_options.replay_path.empty()) return true;
++    const auto dir = base_dir() / "autosave";
++    std::error_code ec;
++    fs::create_directories(dir, ec);
++    if (ec) { std::fprintf(stderr, "[autosave] %s\n", ec.message().c_str()); return false; }
++    auto_files[0] = dir / "slot-a.state";
++    auto_files[1] = dir / "slot-b.state";
++    unsigned newest = 0;
++    bool present[2];
++    fs::file_time_type times[2]{};
++    for (unsigned i = 0; i < 2; ++i) {
++        present[i] = fs::exists(auto_files[i], ec);
++        if (ec) return false;
++        if (present[i]) times[i] = fs::last_write_time(auto_files[i], ec);
++        if (ec) return false;
++    }
++    if (present[1] && (!present[0] || times[1] > times[0])) newest = 1;
++    if (resume && present[newest]) {
++        unsigned slot = newest;
++        if (!load_state(os::utf8(auto_files[slot]))) {
++            slot ^= 1;
++            if (!present[slot] || !load_state(os::utf8(auto_files[slot]))) {
++                std::fprintf(stderr, "[autosave] no readable snapshot; existing files preserved\n");
++                return false;
++            }
++        }
++        loaded_path = os::utf8(auto_files[slot]);
++        std::fprintf(stderr, "[autosave] resumed %s\n", loaded_path.c_str());
++        newest = slot;
++    }
++    auto_slot = present[newest] ? newest ^ 1 : 0;
++    auto_last_frame = g_frames;
++    g_options.on_memcard_saved = [] { quick::auto_card_dirty = true; };
++    auto_enabled = true;
++    return true;
++}
++
++bool shox_quit_after_save() {
++    if (!quick::auto_enabled) return false;
++    quick::auto_quit = true;
++    return true;
++}
++
+ bool replay_active() { return quick::g_rep.active; }
+ int replay_status() { return quick::g_rep.status; }
+ void record_begin_run() { quick::record_run_start(); }
