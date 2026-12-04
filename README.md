@@ -5,9 +5,9 @@ A source port build kit for the **European PlayStation 2 edition of Shox** on th
 | Feature | Tested configuration |
 | --- | --- |
 | Game | European PAL release, serial `SLES-51144`, executable CRC `78FFA39F` |
-| Race graphics | 1920×1080 render target and 1920×1080 screen output, native widescreen flag |
+| Race graphics | 1920Ã—1080 render target and 1920Ã—1080 screen output, native widescreen flag |
 | Image quality | Eight subpixel samples, preserving samples when the game copies its scene to draw the HUD. The final pass resolves these samples to the widescreen image. Menus and video can use lower-resolution source material. |
-| Opponents | Computer drivers use 90% of their original target pace. The game still handles braking, acceleration and catch-up. |
+| Opponents | Computer drivers use 80% of their original target pace. The game still handles braking, acceleration and catch-up. |
 | Controls | RT to accelerate, LT to brake, left stick to steer |
 | Saves | Play resumes automatically from the latest snapshot. The game saves on memory card writes, about every 30 seconds of play, and on a normal exit. F5/F8 remain available for manual snapshots. |
 
@@ -36,10 +36,10 @@ The PAL game targets 50 Hz. Replaying the same 300-frame sections on a Ryzen Z1 
 
 | Race section | Earlier 1080p renderer | Current renderer |
 | --- | ---: | ---: |
-| Forest | 16.3–17.4 ms | 11.2–11.4 ms |
-| Coast | 21.1–21.3 ms | 14.1–14.2 ms |
+| Forest | 16.3â€“17.4 ms | 11.2â€“11.4 ms |
+| Coast | 21.1â€“21.3 ms | 14.1â€“14.2 ms |
 
-A separate on-screen snow race averaged 50.0 FPS over 24 readings. These measurements cover the listed sequences. Graphics load varies by scene. A clean build from this kit was also tested on the Ally by resuming a forest race. The runtime reported 1920×1080 for both the raster and the output, and the captured frame measured 1920×1080.
+A separate on-screen snow race averaged 50.0 FPS over 24 readings. These measurements cover the listed sequences. Graphics load varies by scene. A clean build from this kit was also tested on the Ally by resuming a forest race. The runtime reported 1920Ã—1080 for both the raster and the output, and the captured frame measured 1920Ã—1080.
 
 ## Upstream work
 
