@@ -23,7 +23,7 @@ cd Shox-Rally-Reinvented
 ./jogar.sh
 ```
 
-The build downloads pinned upstream sources and the community widescreen patch, converts the disc, and builds the renderer and game locally. Allow time for compilation and for the two headless discovery runs. Set `PS2_JOBS` to adjust build parallelism. In Steam, add `jogar.sh` as a non-Steam game, name the shortcut **Shox: Rally Reinvented**, and use the native Linux launch configuration.
+The build downloads pinned upstream sources and the community widescreen patch, converts the disc, and builds the renderer and game locally. Allow time for compilation and for up to two headless discovery runs. Set `PS2_JOBS` to adjust build parallelism. In Steam, add `jogar.sh` as a non-Steam game, name the shortcut **Shox: Rally Reinvented**, and use the native Linux launch configuration.
 
 ## Performance on the ROG Ally
 
@@ -34,7 +34,7 @@ The PAL game targets 50 Hz. Replaying the same 300-frame sections on a Ryzen Z1 
 | Forest | 16.3–17.4 ms | 11.2–11.4 ms |
 | Coast | 21.1–21.3 ms | 14.1–14.2 ms |
 
-A separate on-screen snow race averaged 50.0 FPS over 24 readings. These measurements cover the listed sequences. Graphics load varies by scene.
+A separate on-screen snow race averaged 50.0 FPS over 24 readings. These measurements cover the listed sequences. Graphics load varies by scene. A clean build from this kit was also tested on the Ally by resuming a forest race. The runtime reported 1920×1080 for both the raster and the output, and the captured frame measured 1920×1080.
 
 ## Upstream work
 
