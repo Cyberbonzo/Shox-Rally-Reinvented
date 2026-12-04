@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.18)
+project(shox_gs LANGUAGES CXX C)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+set(PARALLEL_GS_STANDALONE ON CACHE BOOL "")
+add_subdirectory(../parallel-gs parallel-gs EXCLUDE_FROM_ALL)
+add_library(shoxgs SHARED shoxgs.cpp)
+target_link_libraries(shoxgs PRIVATE parallel-gs)

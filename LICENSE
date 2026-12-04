@@ -1,0 +1,5 @@
+The build scripts, documentation and Shox-specific Vulkan bridge and shader changes in this repository are licensed under the GNU Lesser General Public License, version 3 or (at your option) any later version. This also applies to changes to paraLLEl-GS. The fragment shader and its generated SPIR-V header derive from paraLLEl-GS. Original source attribution is preserved in the shader.
+
+The changes to ps2-native-recomp in patches/recomp.patch and the runtime header gs-shox/shox_gs.hpp are licensed under the MIT license, with the upstream notice in licenses/ps2-native-recomp-MIT.txt.
+
+The complete LGPL and corresponding GPL texts are in licenses/LGPL-3.0.txt and licenses/GPL-3.0.txt. Each project fetched during a build retains its respective license. These source licenses cover no game content or trademarks.

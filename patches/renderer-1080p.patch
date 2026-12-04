@@ -1,0 +1,124 @@
+diff --git a/gs/gs_interface.cpp b/gs/gs_interface.cpp
+index ea00016..0f25435 100644
+--- a/gs/gs_interface.cpp
++++ b/gs/gs_interface.cpp
+@@ -4340,10 +4340,10 @@ void GSInterface::gif_transfer(uint32_t path_index, const void *data, size_t siz
+ 		}
+ 		else
+ 		{
+-			if (path.reg == 0 && optimized_draw_handler[path_index])
++			if (path.reg == 0 && (size - i) >= nreg && optimized_draw_handler[path_index])
+ 			{
+ 				// Should this divide be optimized to use divide by constant trick?
+-				uint32_t nloops_to_run = std::min<uint32_t>(size / nreg, path.tag.NLOOP - path.loop);
++				uint32_t nloops_to_run = std::min<uint32_t>((size - i) / nreg, path.tag.NLOOP - path.loop);
+ 				(this->*optimized_draw_handler[path_index])(&qwords[i], nloops_to_run);
+ 				i += nloops_to_run * nreg;
+ 				path.loop += nloops_to_run;
+diff --git a/gs/gs_renderer.cpp b/gs/gs_renderer.cpp
+index dbe032d..2666bfc 100644
+--- a/gs/gs_renderer.cpp
++++ b/gs/gs_renderer.cpp
+@@ -783,6 +783,8 @@ GSRenderer::GSRenderer(PageTracker &tracker_)
+ 	});
+ }
+ 
++#include "shox1080_spv.hpp"
++
+ bool GSRenderer::init(Vulkan::Device *device_, const GSOptions &options)
+ {
+ 	drain_compilation_tasks();
+@@ -792,7 +794,11 @@ bool GSRenderer::init(Vulkan::Device *device_, const GSOptions &options)
+ 	blit_quad = device_->request_program(shaders.quad, shaders.blit_circuit);
+ 	sample_quad[0] = device_->request_program(shaders.quad, shaders.sample_circuit[0]);
+ 	sample_quad[1] = device_->request_program(shaders.quad, shaders.sample_circuit[1]);
+-	weave_quad = device_->request_program(shaders.quad, shaders.weave);
++	auto shox_layout = shaders.sample_circuit[0]->get_layout();
++    shox_layout.push_constant_size = 8 * sizeof(uint32_t);
++    auto *shox_frag = device_->request_shader(shox_fragment, sizeof(shox_fragment), &shox_layout);
++    shox_quad = device_->request_program(shaders.quad, shox_frag);
++    weave_quad = device_->request_program(shaders.quad, shaders.weave);
+ 
+ 	flush_submit(0);
+ 	// Descriptor indexing is a hard requirement, but timeline semaphore could be elided if really needed.
+@@ -4142,7 +4148,8 @@ void GSRenderer::sample_crtc_circuit(Vulkan::CommandBuffer &cmd, const Vulkan::I
+ 	cmd.begin_render_pass(rp_info);
+ 
+ 	cmd.set_opaque_sprite_state();
+-	cmd.set_program(sample_quad[promoted ? 1 : 0]);
++	const bool full_hd = super_samples >= 8 && img.get_width() == 1920 && img.get_height() == 1080 && !promoted;
++    cmd.set_program(full_hd ? shox_quad : sample_quad[promoted ? 1 : 0]);
+ 	if (promoted)
+ 		cmd.set_texture(0, 0, promoted->get_view());
+ 	else
+@@ -4154,7 +4161,8 @@ void GSRenderer::sample_crtc_circuit(Vulkan::CommandBuffer &cmd, const Vulkan::I
+ 		valid_extent.width *= 2;
+ 		valid_extent.height *= 2;
+ 	}
+-	cmd.set_scissor({{ 0, 0 }, valid_extent });
++	if (full_hd) valid_extent = {1920 * rect.valid_extent.width / rect.image_extent.width, 1080 * rect.valid_extent.height / rect.image_extent.height};
++    cmd.set_scissor({{ 0, 0 }, valid_extent });
+ 
+ 	cmd.set_specialization_constant_mask(0x7);
+ 	cmd.set_specialization_constant(0, uint32_t(dispfb.PSM));
+@@ -4169,6 +4177,7 @@ void GSRenderer::sample_crtc_circuit(Vulkan::CommandBuffer &cmd, const Vulkan::I
+ 		uint32_t dby;
+ 		uint32_t phase;
+ 		uint32_t phase_stride;
++        uint32_t source_width, source_height;
+ 	} push = {};
+ 
+ 	push.fbp = uint32_t(dispfb.FBP);
+@@ -4177,7 +4186,9 @@ void GSRenderer::sample_crtc_circuit(Vulkan::CommandBuffer &cmd, const Vulkan::I
+ 	push.dby = uint32_t(dispfb.DBY);
+ 	push.phase = rect.phase_offset;
+ 	push.phase_stride = rect.phase_stride;
+-	cmd.push_constants(&push, 0, sizeof(push));
++    push.source_width = rect.image_extent.width;
++    push.source_height = rect.image_extent.height;
++    cmd.push_constants(&push, 0, full_hd ? sizeof(push) : 6 * sizeof(uint32_t));
+ 
+ 	cmd.checkpoint("sample-crtc");
+ 	cmd.draw(3);
+@@ -4622,7 +4633,28 @@ ScanoutResult GSRenderer::vsync(const PrivRegisterState &priv, const VSyncInfo &
+ 		}
+ 	}
+ 
+-	if (EN1)
++    const bool one_source = EN1 != EN2 || (EN1 && EN2 && priv.qwords_lo[14] == priv.qwords_lo[18] && priv.qwords_lo[16] == priv.qwords_lo[20]);
++    if (super_samples >= 8 && one_source && !priv.extwrite.WRITE && !promoted1 && !promoted2) {
++        const auto &fb = EN2 ? priv.dispfb2 : priv.dispfb1;
++        const auto &disp = EN2 ? priv.display2 : priv.display1;
++        auto rect = compute_circuit_rect(priv,phase,disp,force_progressive,nullptr);
++        if (rect.image_extent.width && rect.image_extent.height) {
++            image_info.width = 1920;
++            image_info.height = 1080;
++            ScanoutResult full{};
++            full.image = device->create_image(image_info);
++            sample_crtc_circuit(cmd,*full.image,fb,rect,super_samples,nullptr);
++            cmd.image_barrier(*full.image,VK_IMAGE_LAYOUT_ATTACHMENT_OPTIMAL,info.dst_layout,VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,info.dst_stage,info.dst_access);
++            full.mode_width=full.internal_width=rect.image_extent.width;
++            full.mode_height=full.internal_height=rect.image_extent.height;
++            full.high_resolution_scanout=true;
++            cmd.end_region();
++            flush_submit(0);
++            return full;
++        }
++    }
++
++    if (EN1)
+ 	{
+ 		if (device->consumes_debug_markers())
+ 		{
+diff --git a/gs/gs_renderer.hpp b/gs/gs_renderer.hpp
+index d9acc50..30561d2 100644
+--- a/gs/gs_renderer.hpp
++++ b/gs/gs_renderer.hpp
+@@ -539,6 +539,7 @@ private:
+ 	Shaders<> shaders;
+ 	Vulkan::Program *blit_quad = nullptr;
+ 	Vulkan::Program *sample_quad[2] = {};
++    Vulkan::Program *shox_quad = nullptr;
+ 	Vulkan::Program *weave_quad = nullptr;
+ 
+ 	void drain_compilation_tasks();
