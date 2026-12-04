@@ -56,4 +56,6 @@ install -m755 gs-shox/build/libshoxgs.so gs-shox/lib/libshoxgs.so
 export PS2_JOBS=${PS2_JOBS:-4}
 cd recomp
 PS2_GS=cpu bash scripts/port.sh shox "$root/recomp/games/shox/disc.iso" --native-only --pnach "$work/$pnach" --pnach-section 'Widescreen 16:9' --widescreen --frames 1800 --rounds 2
+python3 -I "$root/rival_speed.py" generated/shox/unit_000A.cpp
+cmake --build build/native-shox --target ps2run --parallel "$PS2_JOBS"
 echo "Ready: $root/jogar.sh"

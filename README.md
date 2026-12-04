@@ -7,6 +7,7 @@ A source port build kit for the **European PlayStation 2 edition of Shox** on th
 | Game | European PAL release, serial `SLES-51144`, executable CRC `78FFA39F` |
 | Race graphics | 1920×1080 render target and 1920×1080 screen output, native widescreen flag |
 | Image quality | Eight subpixel samples, preserving samples when the game copies its scene to draw the HUD. The final pass resolves these samples to the widescreen image. Menus and video can use lower-resolution source material. |
+| Opponents | Computer drivers use 90% of their original target pace. The game still handles braking, acceleration and catch-up. |
 | Controls | RT to accelerate, LT to brake, left stick to steer |
 | Saves | Play resumes automatically from the latest snapshot. The game saves on memory card writes, about every 30 seconds of play, and on a normal exit. F5/F8 remain available for manual snapshots. |
 
