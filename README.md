@@ -7,7 +7,7 @@ A source port build kit for the **European PlayStation 2 edition of Shox** on th
 | Game | European PAL release, serial `SLES-51144`, executable CRC `78FFA39F` |
 | Race graphics | 1920Ã—1080 render target and 1920Ã—1080 screen output, native widescreen flag |
 | Image quality | Eight subpixel samples, preserving samples when the game copies its scene to draw the HUD. The final pass resolves these samples to the widescreen image. Menus and video can use lower-resolution source material. |
-| Opponents | Computer drivers use 80% of their original target pace. The game still handles braking, acceleration and catch-up. |
+| Opponents | Choose 50%–100% of the original target pace in steps of 5%. A fresh installation starts at 100%. |
 | Controls | RT to accelerate, LT to brake, left stick to steer |
 | Saves | Play resumes automatically from the latest snapshot. The game saves on memory card writes, about every 30 seconds of play, and on a normal exit. F5/F8 remain available for manual snapshots. |
 
@@ -29,6 +29,14 @@ The build downloads pinned upstream sources and the community widescreen patch, 
 ## Automatic saves
 
 The launcher keeps your career, cars, money, records and current position together by saving the entire running session. It alternates between two files in `save/autosave/` and keeps the original memory card in `save/shox.ps2`. On startup it loads the newest snapshot and tries the previous one if the newest cannot be read. A forced shutdown can lose changes since the last completed snapshot. Back up the entire `save/` directory while the game is closed.
+
+## Cheats
+
+Press **R3** (click the right stick) to pause and open **Shox Cheats**. Use the D-pad up or down to highlight an option and left or right to change it. Press R3 again to return to the game. On a keyboard, open **F1 → Cheats** and use the arrow keys. The launcher remembers the choices for this game in `save/cheats.ini`.
+
+- **Opponent speed** sets the target pace for computer-controlled cars. 100% uses the original calculation. Your car keeps its original acceleration and steering. Braking, corners and catch-up still affect the opponents' actual speed.
+- **Max money** fills the original career bank with **999,999,999**. The game uses a variable-width signed 32-bit amount. Nine is the largest number of digits that can all be nines. Turning the option off resumes normal spending from the current balance.
+- **Unlock all cars** lets you choose the playable cars in the garage. Re-enter car selection after changing this setting to refresh the list.
 
 ## Performance on the ROG Ally
 

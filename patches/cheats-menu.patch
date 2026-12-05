@@ -1,0 +1,319 @@
+diff --git a/host/quickmenu.cpp b/host/quickmenu.cpp
+--- a/host/quickmenu.cpp
++++ b/host/quickmenu.cpp
+@@ -2,6 +2,7 @@
+ 
+ #include <algorithm>
+ #include <cstring>
++#include <iterator>
+ 
+ namespace quickmenu {
+ namespace {
+@@ -107,11 +108,12 @@
+     "..... ..... .#... #.#.# ...#. ..... ..... .....",  // ~
+ };
+ 
+-constexpr int kEntries = 10;
++constexpr int kEntries = 11;
+ constexpr Command kCommands[kEntries] = {Command::resume,   Command::save,       Command::load, Command::look,        Command::scale,
+-                                         Command::sharp_2d, Command::fullscreen, Command::keys, Command::change_keys, Command::quit};
++                                         Command::sharp_2d, Command::fullscreen, Command::keys, Command::change_keys, Command::cheats, Command::quit};
++constexpr Command kCheats[] = {Command::rival_pace, Command::max_money, Command::all_cars, Command::back};
+ // the program's key for the same thing, shown dim at the right end of the entry
+-constexpr const char *kKeys[kEntries] = {"F1", "F5", "F8", "F2", "", "", "F11", "", "", ""};
++constexpr const char *kKeys[kEntries] = {"F1", "F5", "F8", "F2", "", "", "F11", "", "", "R3", ""};
+ constexpr int kVisibleRows = 11;  // lines of the keys page shown at once; the page scrolls
+ constexpr int kKeysPageChars = 58;
+ 
+@@ -140,8 +142,8 @@
+     }
+ };
+ 
+-std::string entry_text(int i, const Values &v, bool quit_armed) {
+-    switch (kCommands[i]) {
++std::string entry_text(Command cmd, const Values &v, bool quit_armed) {
++    switch (cmd) {
+     case Command::resume: return "Resume";
+     case Command::save: return "Quick save";
+     case Command::load: return "Quick load";
+@@ -159,6 +161,11 @@
+     case Command::fullscreen: return std::string("Full screen: ") + (v.fullscreen ? "on" : "off");
+     case Command::keys: return "Show keys";
+     case Command::change_keys: return "Change keys";
++    case Command::cheats: return "Cheats";
++    case Command::rival_pace: return "Opponent speed   < " + std::to_string(v.rival_pace) + "% >";
++    case Command::max_money: return std::string("Max money        < ") + (v.max_money ? "On" : "Off") + " >";
++    case Command::all_cars: return std::string("Unlock all cars  < ") + (v.all_cars ? "On" : "Off") + " >";
++    case Command::back: return "Back";
+     case Command::quit: return quit_armed ? "Really quit?  Enter / Cross again" : "Quit the game";
+     default: return "";
+     }
+@@ -166,7 +173,15 @@
+ 
+ }  // namespace
+ 
+-int Menu::count() const { return page_ == Page::keys ? key_rows_ + 2 : kEntries; }
++int Menu::count() const {
++    if (page_ == Page::keys) return key_rows_ + 2;
++    if (page_ == Page::cheats) return static_cast<int>(std::size(kCheats));
++    return with_cheats_ ? kEntries : kEntries - 1;
++}
++
++int Menu::main_index(int row) const {
++    return !with_cheats_ && row == kEntries - 2 ? row + 1 : row;
++}
+ 
+ void Menu::fit() {
+     const int shown = std::min(key_rows_, kVisibleRows);
+@@ -178,7 +193,7 @@
+ }
+ 
+ bool Menu::back() {
+-    if (page_ != Page::keys) return false;
++    if (page_ == Page::main || (page_ == Page::cheats && direct_cheats_)) return false;
+     page_ = Page::main;
+     selected_ = main_selected_;
+     capturing_ = false;
+@@ -186,10 +201,12 @@
+     return true;
+ }
+ 
+-void Menu::open() {
++void Menu::open(bool with_cheats, bool direct_cheats) {
+     open_ = true;
+     quit_armed_ = false;
+-    page_ = Page::main;
++    with_cheats_ = with_cheats;
++    direct_cheats_ = with_cheats && direct_cheats;
++    page_ = direct_cheats_ ? Page::cheats : Page::main;
+     capturing_ = false;
+     defaults_armed_ = false;
+     top_ = 0;
+@@ -205,6 +222,11 @@
+ }
+ 
+ Command Menu::choose() {
++    if (page_ == Page::cheats) {
++        const Command c = kCheats[selected_];
++        if (c != Command::back) return c;
++        return back() ? Command::none : Command::resume;
++    }
+     if (page_ == Page::keys) {
+         if (selected_ < key_rows_) {
+             capturing_ = true;
+@@ -221,7 +243,13 @@
+         back();
+         return Command::none;
+     }
+-    const Command c = kCommands[selected_];
++    const Command c = kCommands[main_index(selected_)];
++    if (c == Command::cheats) {
++        main_selected_ = selected_;
++        page_ = Page::cheats;
++        selected_ = 0;
++        return Command::none;
++    }
+     if (c == Command::change_keys) {
+         main_selected_ = selected_;
+         page_ = Page::keys;
+@@ -239,7 +267,8 @@
+ 
+ Command Menu::side() const {
+     if (page_ == Page::keys) return Command::none;
+-    const Command c = kCommands[selected_];
++    if (page_ == Page::cheats) return kCheats[selected_] == Command::back ? Command::none : kCheats[selected_];
++    const Command c = kCommands[main_index(selected_)];
+     return c == Command::look || c == Command::scale || c == Command::sharp_2d || c == Command::fullscreen ? c : Command::none;
+ }
+ 
+@@ -254,7 +283,7 @@
+         selected_ = now;
+         return true;
+     }
+-    if (entry_h_ <= 0 || x < entry_x_ || x >= entry_x_ + entry_w_ || y < entry_y_ || y >= entry_y_ + kEntries * entry_h_) return false;
++    if (entry_h_ <= 0 || x < entry_x_ || x >= entry_x_ + entry_w_ || y < entry_y_ || y >= entry_y_ + count() * entry_h_) return false;
+     const int now = (y - entry_y_) / entry_h_;
+     if (now != selected_) quit_armed_ = false;
+     selected_ = now;
+@@ -331,17 +360,22 @@
+         draw_keys(window_width, window_height, values, out);
+         return;
+     }
+-    static const std::string kTitleText = "Quick menu - the game waits", kHint = "Enter / Cross: OK     F1 / Esc / Circle: back";
++    const bool cheats = page_ == Page::cheats;
++    const std::string kTitleText = cheats ? "Shox Cheats" : "Quick menu - the game waits";
++    const std::string kHint = cheats ? (values.cheat_error.empty() ? "Left / Right: change     R3: resume" : values.cheat_error)
++                                     : "Enter / Cross: OK     F1 / Esc / Circle: back";
+     std::string lines[kEntries];
+     std::size_t chars = std::max(kTitleText.size(), kHint.size());
+-    for (int i = 0; i < kEntries; ++i) {
+-        lines[i] = entry_text(i, values, quit_armed_);
++    const int rows = count();
++    for (int i = 0; i < rows; ++i) {
++        const Command cmd = cheats ? kCheats[i] : kCommands[main_index(i)];
++        lines[i] = entry_text(cmd == Command::back && direct_cheats_ ? Command::resume : cmd, values, quit_armed_);
+         chars = std::max(chars, lines[i].size() + 5);  // room for the dim key at the right end
+     }
+     // everything in font pixels first; one font pixel is `s` window pixels, as big as fits in about 80 % of the window
+     const int pad = 8, bar_h = 14, bar_pad = 5;
+     const int units_w = 2 * pad + 2 * bar_pad + static_cast<int>(chars) * 6;
+-    const int units_h = pad + 8 + 12 + kEntries * bar_h + 11 + 8 + pad;
++    const int units_h = pad + 8 + 12 + rows * bar_h + 11 + 8 + pad;
+     const int s = std::clamp(std::min(window_height * 4 / 5 / units_h, window_width * 23 / 25 / units_w), 1, 6);
+     out.width = units_w * s;
+     out.height = units_h * s;
+@@ -363,11 +397,11 @@
+     entry_y_ = out.y + y;
+     entry_w_ = out.width - 2 * pad * s;
+     entry_h_ = bar_h * s;
+-    for (int i = 0; i < kEntries; ++i) {
++    for (int i = 0; i < rows; ++i) {
+         const bool lit = i == selected_;
+         if (lit) c.fill(pad * s, y, out.width - 2 * pad * s, bar_h * s, kBar);
+         c.text((pad + bar_pad) * s, y + 3 * s, s, lines[i], lit ? kBarText : kText);
+-        const std::string key = kKeys[i];
++        const std::string key = cheats ? "" : kKeys[main_index(i)];
+         c.text(out.width - (pad + bar_pad) * s - static_cast<int>(key.size()) * 6 * s + s, y + 3 * s, s, key, lit ? kBarDim : kDim);
+         y += bar_h * s;
+     }
+diff --git a/host/quickmenu.hpp b/host/quickmenu.hpp
+--- a/host/quickmenu.hpp
++++ b/host/quickmenu.hpp
+@@ -14,6 +14,7 @@
+ 
+ enum class Command {
+     none, resume, save, load, look, scale, sharp_2d, fullscreen, keys, quit,
++    cheats, rival_pace, max_money, all_cars, back,
+     change_keys,   // the main menu's entry that opens the keys page (the menu switches page by itself)
+     key_edit,      // keys page: the highlighted line waits for a key (capturing() is true from now on)
+     key_defaults   // keys page: put back the default keys (asked once, like Quit)
+@@ -28,6 +29,9 @@
+     int sharp_now = 1, sharp_next = 1;  // the 2D art filter (0 soft, 1 sharp, 2 sharpest): this run's, and keys.ini's for the next start
+     bool sharp_locked = false;  // PS2_SHARP_2D is set
+     bool fullscreen = false;
++    int rival_pace = 100;
++    bool max_money = false, all_cars = false;
++    std::string cheat_error;
+     // the keys page: one row per button (label and its keys, in the order of keys.ini) and a message line (what the last change did)
+     struct KeyRow {
+         std::string label, keys;
+@@ -45,7 +49,7 @@
+ class Menu {
+ public:
+     bool is_open() const { return open_; }
+-    void open();
++    void open(bool with_cheats = false, bool direct_cheats = false);
+     void close() { open_ = false; }
+     void move(int delta);                      // up (-1) and down (+1), round at the ends
+     Command choose();                          // Enter, Cross, a click: what the highlighted entry does (Quit asks once: the first time it only arms itself)
+@@ -67,7 +71,9 @@
+     bool open_ = false;
+     int selected_ = 0;
+     bool quit_armed_ = false;  // Quit was chosen once; the next Enter ends the game, anything else takes it back
+-    enum class Page { main, keys } page_ = Page::main;
++    enum class Page { main, keys, cheats } page_ = Page::main;
++    bool with_cheats_ = false, direct_cheats_ = false;
++    int main_index(int row) const;
+     int main_selected_ = 0;    // the main page's highlight while the keys page is shown
+     int key_rows_ = 0, top_ = 0;  // keys page: number of lines, first line shown
+     int keys_shown_ = 0;       // lines the last drawing showed
+diff --git a/host/window.cpp b/host/window.cpp
+--- a/host/window.cpp
++++ b/host/window.cpp
+@@ -47,6 +47,7 @@
+ 
+ #include "keymap.hpp"
+ #include "quickmenu.hpp"
++#include "shox_cheats.hpp"
+ #include "ps2/crash.hpp"
+ #include "ps2/hitch.hpp"
+ #include "ps2/os.hpp"
+@@ -81,6 +82,11 @@
+ };
+ 
+ SDL_Window *g_window = nullptr;
++bool shox_cheat_menu_enabled() {
++    static const bool enabled = std::getenv("SHOX_CHEATS_FILE") != nullptr;
++    return enabled;
++}
++std::string g_shox_cheat_error;
+ #ifdef __APPLE__
+ SDL_MetalView g_metal_view = nullptr;
+ #endif
+@@ -772,8 +778,10 @@
+     std::uint8_t lx = 0x80, ly = 0x80, rx = 0x80, ry = 0x80;
+     if (port == 0) read_keyboard(pressed, lx, ly, rx, ry);
+     if (pad) {
+-        for (const PadBinding &b : kPadButtons)
+-            if (b.button != SDL_CONTROLLER_BUTTON_BACK && SDL_GameControllerGetButton(pad, b.button)) pressed |= b.mask;
++        for (const PadBinding &b : kPadButtons) {
++            if (b.button == SDL_CONTROLLER_BUTTON_BACK || (b.button == SDL_CONTROLLER_BUTTON_RIGHTSTICK && shox_cheat_menu_enabled())) continue;
++            if (SDL_GameControllerGetButton(pad, b.button)) pressed |= b.mask;
++        }
+         // Select, then Start opens the quick menu, and the game must get neither. So the game gets this Select late: once it has been
+         // held for 300 ms without Start, or as a short press when it is let go without Start. (Start first and then Select would
+         // already have reached the game: the way is Select first.) A Select of the keyboard (Tab) is not held back.
+@@ -902,6 +910,12 @@
+     if (g_menu.is_open()) {
+         g_scale_now = g_scale_next = static_cast<int>(ps2::video_scale());
+         quickmenu::Values v;
++        if (shox_cheat_menu_enabled()) {
++            v.rival_pace = shox_cheats::pace();
++            v.max_money = shox_cheats::money();
++            v.all_cars = shox_cheats::cars();
++            v.cheat_error = g_shox_cheat_error;
++        }
+         v.look = keymap::look_name(g_look);
+         v.scale_now = g_scale_now;
+         v.scale_next = g_scale_next;
+@@ -965,12 +979,13 @@
+     SDL_RenderPresent(g_renderer);
+ }
+ 
+-void open_menu(const char *why) {
++void open_menu(const char *why, bool direct_cheats = false) {
+     if (g_menu.is_open()) return;
+     reload_keys_if_changed();
+     g_note_text.clear();
+     g_key_note.clear();
+-    g_menu.open();
++    g_shox_cheat_error.clear();
++    g_menu.open(shox_cheat_menu_enabled(), direct_cheats);
+     g_menu.set_key_rows(keymap::kChangeableCount);
+     g_menu_hold.store(true, std::memory_order_release);
+     g_menu_opened_ticks = SDL_GetTicks();
+@@ -1071,8 +1086,15 @@
+ // what an entry does; step is -1 or 1 for left and right (Enter and a click go forward)
+ void menu_command(quickmenu::Command c, int step) {
+     using quickmenu::Command;
++    const auto saved = [](bool ok) {
++        g_shox_cheat_error = ok ? "" : "Could not save cheat settings";
++    };
+     switch (c) {
+     case Command::none: menu_paint(); return;  // (Quit asked once: the entry shows the question)
++    case Command::rival_pace: saved(shox_cheats::set_pace(std::clamp(shox_cheats::pace() + step * 5, 50, 100))); break;
++    case Command::max_money: saved(shox_cheats::set_money(!shox_cheats::money())); break;
++    case Command::all_cars: saved(shox_cheats::set_cars(!shox_cheats::cars())); break;
++    case Command::back: case Command::cheats: break; // navigation is handled by the panel
+     case Command::resume: close_menu("Resume"); return;
+     case Command::save:
+         close_menu("Quick save");
+@@ -1159,6 +1181,10 @@
+         if (e.type == SDL_CONTROLLERBUTTONDOWN) {
+             SDL_GameController *pad = SDL_GameControllerFromInstanceID(e.cbutton.which);
+             const int b = e.cbutton.button;
++            if (b == SDL_CONTROLLER_BUTTON_RIGHTSTICK && shox_cheat_menu_enabled()) {
++                open_menu("R3 / Shox Cheats", true);
++                return true;
++            }
+             const bool both = pad && ((b == SDL_CONTROLLER_BUTTON_START && SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_BACK)) ||
+                                       (b == SDL_CONTROLLER_BUTTON_BACK && SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_START)));
+             if (b == SDL_CONTROLLER_BUTTON_GUIDE || both) {
+@@ -1217,6 +1243,7 @@
+     case SDL_KEYUP: return true;
+     case SDL_CONTROLLERBUTTONDOWN:
+         switch (e.cbutton.button) {
++        case SDL_CONTROLLER_BUTTON_RIGHTSTICK: if (shox_cheat_menu_enabled()) close_menu("R3"); break;
+         case SDL_CONTROLLER_BUTTON_DPAD_UP: move(-1); break;
+         case SDL_CONTROLLER_BUTTON_DPAD_DOWN: move(1); break;
+         case SDL_CONTROLLER_BUTTON_DPAD_LEFT: side(-1); break;

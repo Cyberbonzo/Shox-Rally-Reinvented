@@ -1,0 +1,23 @@
+diff --git a/runtime/src/system.cpp b/runtime/src/system.cpp
+--- a/runtime/src/system.cpp
++++ b/runtime/src/system.cpp
+@@ -18,6 +18,8 @@
+ #include "kernel.hpp"
+ #include "load_stats.hpp"
+ #include "ps2/generated.hpp"
++#include "shox_cheats.hpp"
++#include "shox_wallet.hpp"
+ #include "ps2/memory.hpp"
+ #include "ps2/hide_home.hpp"
+ #include "ps2/os.hpp"
+diff --git a/runtime/src/quick_keys.inc b/runtime/src/quick_keys.inc
+--- a/runtime/src/quick_keys.inc
++++ b/runtime/src/quick_keys.inc
+@@ -1016,6 +1016,7 @@
+ // every frame, on the emulation thread: true when a key is waiting to be served
+ bool vblank_tick() {
+     note_frame();
++    shox_wallet::apply(shox_cheats::money());
+     for (TestKey &k : test_keys())
+         if (!k.done && k.frame == g_frames) {
+             k.done = true;

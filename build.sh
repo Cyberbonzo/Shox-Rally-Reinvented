@@ -39,8 +39,12 @@ checkout parallel-gs https://github.com/Arntzen-Software/parallel-gs.git cc6184a
 git -C parallel-gs submodule update --init --recursive --depth 1
 apply_overlay recomp "$root/patches/recomp.patch"
 apply_overlay recomp "$root/patches/autosave.patch"
+apply_overlay recomp "$root/patches/cheats-menu.patch"
+apply_overlay recomp "$root/patches/cheats-wallet.patch"
 apply_overlay parallel-gs "$root/patches/renderer-1080p.patch"
 install -m644 gs-shox/shox_gs.hpp recomp/runtime/src/gs/
+install -m644 shox_cheats.hpp recomp/runtime/include/
+install -m644 shox_wallet.hpp recomp/runtime/include/
 install -m644 gs-shox/shox1080_spv.hpp parallel-gs/gs/
 install -m644 gs-shox/shox1080.frag parallel-gs/gs/shaders/
 
@@ -57,5 +61,6 @@ export PS2_JOBS=${PS2_JOBS:-4}
 cd recomp
 PS2_GS=cpu bash scripts/port.sh shox "$root/recomp/games/shox/disc.iso" --native-only --pnach "$work/$pnach" --pnach-section 'Widescreen 16:9' --widescreen --frames 1800 --rounds 2
 python3 -I "$root/rival_speed.py" generated/shox/unit_000A.cpp
+python3 -I "$root/garage.py" generated/shox
 cmake --build build/native-shox --target ps2run --parallel "$PS2_JOBS"
 echo "Ready: $root/jogar.sh"
