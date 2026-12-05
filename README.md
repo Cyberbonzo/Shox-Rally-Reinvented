@@ -35,7 +35,7 @@ The launcher keeps your career, cars, money, records and current position togeth
 Press **R3** (click the right stick) to pause and open **Shox Cheats**. Use the D-pad up or down to highlight an option and left or right to change it. Press R3 again to return to the game. On a keyboard, open **F1 → Cheats** and use the arrow keys. The launcher remembers the choices for this game in `save/cheats.ini`.
 
 - **Opponent speed** sets the target pace for computer-controlled cars. 100% uses the original calculation. Your car keeps its original acceleration and steering. Braking, corners and catch-up still affect the opponents' actual speed.
-- **Max money** fills the original career bank with **999,999,999**. The game uses a variable-width signed 32-bit amount. Nine is the largest number of digits that can all be nines. Turning the option off resumes normal spending from the current balance.
+- **Max money** shows **999,999,999** and lets you spend from that balance. Your real career bank stays in the save. Turn Max money off to see your previous balance, including after purchases or restarting the game. Cars purchased with the option on stay in your garage. If the earlier cheat already overwrote your bank, its previous amount can be recovered from a pre-cheat backup.
 - **Unlock all cars** lets you choose the playable cars in the garage. Re-enter car selection after changing this setting to refresh the list.
 
 ## Performance on the ROG Ally

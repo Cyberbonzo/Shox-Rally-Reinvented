@@ -62,5 +62,12 @@ cd recomp
 PS2_GS=cpu bash scripts/port.sh shox "$root/recomp/games/shox/disc.iso" --native-only --pnach "$work/$pnach" --pnach-section 'Widescreen 16:9' --widescreen --frames 1800 --rounds 2
 python3 -I "$root/rival_speed.py" generated/shox/unit_000A.cpp
 python3 -I "$root/garage.py" generated/shox
+python3 -I "$root/wallet.py" generated/shox
+# port.sh caches a separate runtime archive. Rebuild its dependencies as
+# well when updating an existing build after changing a wallet header.
+runtime_lib=$(sed -n 's/^PS2_RUNTIME_LIB:FILEPATH=//p' build/native-shox/CMakeCache.txt)
+if [[ -n "$runtime_lib" ]]; then
+    cmake --build "$(dirname -- "$runtime_lib")" --target ps2runtime --parallel "$PS2_JOBS"
+fi
 cmake --build build/native-shox --target ps2run --parallel "$PS2_JOBS"
 echo "Ready: $root/jogar.sh"
