@@ -1,0 +1,84 @@
+--- a/host/quickmenu.hpp
++++ b/host/quickmenu.hpp
+@@ -14,7 +14,7 @@
+ 
+ enum class Command {
+     none, resume, save, load, look, scale, sharp_2d, fullscreen, keys, quit,
+-    cheats, rival_pace, max_money, all_cars, back,
++    cheats, dynamic_rank, rival_pace, max_money, all_cars, back,
+     change_keys,   // the main menu's entry that opens the keys page (the menu switches page by itself)
+     key_edit,      // keys page: the highlighted line waits for a key (capturing() is true from now on)
+     key_defaults   // keys page: put back the default keys (asked once, like Quit)
+@@ -29,6 +29,7 @@
+     int sharp_now = 1, sharp_next = 1;  // the 2D art filter (0 soft, 1 sharp, 2 sharpest): this run's, and keys.ini's for the next start
+     bool sharp_locked = false;  // PS2_SHARP_2D is set
+     bool fullscreen = false;
++    bool dynamic_rank = false;
+     int rival_pace = 100;
+     bool max_money = false, all_cars = false;
+     std::string cheat_error;
+--- a/host/quickmenu.cpp
++++ b/host/quickmenu.cpp
+@@ -111,7 +111,7 @@
+ constexpr int kEntries = 11;
+ constexpr Command kCommands[kEntries] = {Command::resume,   Command::save,       Command::load, Command::look,        Command::scale,
+                                          Command::sharp_2d, Command::fullscreen, Command::keys, Command::change_keys, Command::cheats, Command::quit};
+-constexpr Command kCheats[] = {Command::rival_pace, Command::max_money, Command::all_cars, Command::back};
++constexpr Command kCheats[] = {Command::dynamic_rank, Command::rival_pace, Command::max_money, Command::all_cars, Command::back};
+ // the program's key for the same thing, shown dim at the right end of the entry
+ constexpr const char *kKeys[kEntries] = {"F1", "F5", "F8", "F2", "", "", "F11", "", "", "R3", ""};
+ constexpr int kVisibleRows = 11;  // lines of the keys page shown at once; the page scrolls
+@@ -162,7 +162,10 @@
+     case Command::keys: return "Show keys";
+     case Command::change_keys: return "Change keys";
+     case Command::cheats: return "Cheats";
+-    case Command::rival_pace: return "Opponent speed   < " + std::to_string(v.rival_pace) + "% >";
++    case Command::dynamic_rank: return std::string("Dynamic difficulty  < ") + (v.dynamic_rank ? "On" : "Off") + " >";
++    case Command::rival_pace:
++        if (v.dynamic_rank) return "Opponent speed   Auto " + std::to_string(v.rival_pace) + "%";
++        return "Opponent speed   < " + std::to_string(v.rival_pace) + "% >";
+     case Command::max_money: return std::string("Max money        < ") + (v.max_money ? "On" : "Off") + " >";
+     case Command::all_cars: return std::string("Unlock all cars  < ") + (v.all_cars ? "On" : "Off") + " >";
+     case Command::back: return "Back";
+--- a/host/window.cpp
++++ b/host/window.cpp
+@@ -911,7 +911,8 @@
+         g_scale_now = g_scale_next = static_cast<int>(ps2::video_scale());
+         quickmenu::Values v;
+         if (shox_cheat_menu_enabled()) {
+-            v.rival_pace = shox_cheats::pace();
++            v.dynamic_rank = shox_cheats::dynamic();
++            v.rival_pace = shox_cheats::effective_pace();
+             v.max_money = shox_cheats::money();
+             v.all_cars = shox_cheats::cars();
+             v.cheat_error = g_shox_cheat_error;
+@@ -1091,7 +1092,8 @@
+     };
+     switch (c) {
+     case Command::none: menu_paint(); return;  // (Quit asked once: the entry shows the question)
+-    case Command::rival_pace: saved(shox_cheats::set_pace(std::clamp(shox_cheats::pace() + step * 5, 50, 100))); break;
++    case Command::dynamic_rank: saved(shox_cheats::set_dynamic(!shox_cheats::dynamic())); break;
++    case Command::rival_pace: if (!shox_cheats::dynamic()) saved(shox_cheats::set_pace(std::clamp(shox_cheats::pace() + step * 5, 50, 100))); break;
+     case Command::max_money: saved(shox_cheats::set_money(!shox_cheats::money())); break;
+     case Command::all_cars: saved(shox_cheats::set_cars(!shox_cheats::cars())); break;
+     case Command::back: case Command::cheats: break; // navigation is handled by the panel
+--- a/runtime/src/quick_keys.inc
++++ b/runtime/src/quick_keys.inc
+@@ -1016,6 +1016,7 @@
+ // every frame, on the emulation thread: true when a key is waiting to be served
+ bool vblank_tick() {
+     note_frame();
++    shox_rank::tick();
+     shox_wallet::apply(shox_cheats::money());
+     for (TestKey &k : test_keys())
+         if (!k.done && k.frame == g_frames) {
+--- a/runtime/src/system.cpp
++++ b/runtime/src/system.cpp
+@@ -20,6 +20,7 @@
+ #include "ps2/generated.hpp"
+ #include "shox_cheats.hpp"
+ #include "shox_wallet.hpp"
++#include "shox_rank.hpp"
+ #include "ps2/memory.hpp"
+ #include "ps2/hide_home.hpp"
+ #include "ps2/os.hpp"

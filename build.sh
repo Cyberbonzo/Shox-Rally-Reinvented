@@ -41,9 +41,11 @@ apply_overlay recomp "$root/patches/recomp.patch"
 apply_overlay recomp "$root/patches/autosave.patch"
 apply_overlay recomp "$root/patches/cheats-menu.patch"
 apply_overlay recomp "$root/patches/cheats-wallet.patch"
+apply_overlay recomp "$root/patches/dynamic-rank.patch"
 apply_overlay parallel-gs "$root/patches/renderer-1080p.patch"
 install -m644 gs-shox/shox_gs.hpp recomp/runtime/src/gs/
 install -m644 shox_cheats.hpp recomp/runtime/include/
+install -m644 shox_rank.hpp recomp/runtime/include/
 install -m644 shox_wallet.hpp recomp/runtime/include/
 install -m644 gs-shox/shox1080_spv.hpp parallel-gs/gs/
 install -m644 gs-shox/shox1080.frag parallel-gs/gs/shaders/
