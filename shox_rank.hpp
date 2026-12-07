@@ -12,6 +12,7 @@ constexpr std::uint32_t hud = 0x00527da0;
 constexpr std::uint32_t car_stride = 0x1b0;
 
 struct Interval {
+    static constexpr int interval_ms = 5000;
     int percent = 100;
     int previous_ms = -1;
     int accumulated_ms = 0;
@@ -26,9 +27,9 @@ struct Interval {
             leading = first;
         } else {
             accumulated_ms += ms - previous_ms;
-            if (accumulated_ms >= 10000) {
-                percent = std::clamp(percent + (first ? 5 : -5), 50, 150);
-                accumulated_ms -= 10000;
+            if (accumulated_ms >= interval_ms) {
+                percent = std::clamp(percent + (first ? 1 : -1), 50, 150);
+                accumulated_ms -= interval_ms;
             }
         }
         previous_ms = ms;
