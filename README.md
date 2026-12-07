@@ -36,7 +36,7 @@ Press **R3** (click the right stick) to pause and open **Shox Cheats**. Use the 
 
 - **Dynamic difficulty** starts each race at 100%. Every 10 consecutive racing seconds in first place increases the AI target pace by 5 percentage points, up to 150%. Racing outside first decreases it at the same rate down to 50%. Crossing into or out of first restarts the interval. The current percentage appears in the menu. Turning this off restores the saved manual pace.
 - **Opponent speed** sets the target pace for computer-controlled cars. 100% uses the original calculation. Your car keeps its original acceleration and steering. Braking, corners and catch-up still affect the opponents' actual speed.
-- **Shox Zones +5s** adds five seconds to each gold, silver and bronze deadline. Toggling the option during a zone updates its remaining time and medal thresholds when you resume.
+- **Zones & Shoxwave +5s** adds five seconds to each gold, silver and bronze deadline. It also slows the Shoxwave between gates, using each leg's own driving-line time to add five seconds to its reference travel time. The wave keeps its temporary boosts and reacts to the player during the chase. Toggle the option in a race to change both effects when you resume.
 - **Max money** shows **999,999,999** and lets you spend from that balance. Your real career bank stays in the save. Turn Max money off to see your previous balance, including after purchases or restarting the game. Cars purchased with the option on stay in your garage. If the earlier cheat already overwrote your bank, its previous amount can be recovered from a pre-cheat backup.
 - **Unlock all cars** lets you choose the playable cars in the garage. Re-enter car selection after changing this setting to refresh the list.
 

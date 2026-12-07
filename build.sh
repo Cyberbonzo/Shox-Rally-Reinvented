@@ -37,6 +37,11 @@ grep -Fqi 'SLES_511.44' "$work/SYSTEM.CNF" &&
 }
 checkout parallel-gs https://github.com/Arntzen-Software/parallel-gs.git cc6184af7e0c03da603045ca371ffa5dae9b0655
 git -C parallel-gs submodule update --init --recursive --depth 1
+# Upgrade an existing checkout with the previous zone-only menu caption.
+if grep -Fq 'Shox Zones +5s   < ' recomp/host/quickmenu.cpp; then
+    sed 's/Zones \& Shoxwave +5s/Shox Zones +5s/g' "$root/patches/zone-time-menu.patch" > "$work/previous-zone-menu.patch"
+    git -C recomp apply --reverse "$work/previous-zone-menu.patch"
+fi
 apply_overlay recomp "$root/patches/recomp.patch"
 apply_overlay recomp "$root/patches/autosave.patch"
 apply_overlay recomp "$root/patches/cheats-menu.patch"
@@ -66,6 +71,7 @@ PS2_GS=cpu bash scripts/port.sh shox "$root/recomp/games/shox/disc.iso" --native
 python3 -I "$root/rival_speed.py" generated/shox/unit_000A.cpp
 python3 -I "$root/garage.py" generated/shox
 python3 -I "$root/zone_times.py" generated/shox
+python3 -I "$root/shoxwave.py" generated/shox
 python3 -I "$root/wallet.py" generated/shox
 # port.sh caches a separate runtime archive. Rebuild its dependencies as
 # well when updating an existing build after changing a wallet header.

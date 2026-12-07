@@ -33,7 +33,7 @@
      case Command::rival_pace:
          if (v.dynamic_rank) return "Opponent speed   Auto " + std::to_string(v.rival_pace) + "%";
          return "Opponent speed   < " + std::to_string(v.rival_pace) + "% >";
-+    case Command::zone_time: return std::string("Shox Zones +5s   < ") + (v.zone_time ? "On" : "Off") + " >";
++    case Command::zone_time: return std::string("Zones & Shoxwave +5s   < ") + (v.zone_time ? "On" : "Off") + " >";
      case Command::max_money: return std::string("Max money        < ") + (v.max_money ? "On" : "Off") + " >";
      case Command::all_cars: return std::string("Unlock all cars  < ") + (v.all_cars ? "On" : "Off") + " >";
      case Command::back: return "Back";
