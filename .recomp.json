@@ -1,0 +1,30 @@
+{
+  "$schema": "https://recomp.fyi/schema/v1.json",
+  "game": "Shox: Rally Reinvented",
+  "system": "PS2",
+  "type": "recomp",
+  "project": "Shox: Rally Reinvented on Linux",
+  "status": "in-progress",
+  "targets": [
+    "Linux"
+  ],
+  "original": {
+    "region": "Europe",
+    "serial": "SLES-51144"
+  },
+  "toolchain": "ps2-native-recomp",
+  "approach": "Builds an x86-64 executable from the PAL disc using static recompilation and the paraLLEl-GS Vulkan renderer.",
+  "maintainers": [
+    {
+      "name": "Cyberbonzo",
+      "link": "https://github.com/Cyberbonzo"
+    }
+  ],
+  "links": [
+    {
+      "label": "ps2-native-recomp",
+      "url": "https://github.com/exoteric33/ps2-native-recomp"
+    }
+  ],
+  "notes": "Tested with executable CRC 78FFA39F. Race rendering and output use 1920 × 1080. Menus and videos retain their original source detail."
+}
